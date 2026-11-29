@@ -18,7 +18,7 @@ Binaries: https://github.com/own-audio/music-android/releases/download/v%v/audio
 Builds:
   - versionName: 1.0.2
     versionCode: 10002
-    commit: TO_FILL_AFTER_TAG
+    commit: e8e29909c792a5b2999017a740678db4639e0415
     subdir: app
     gradle:
       - foss
