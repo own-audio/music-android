@@ -255,6 +255,17 @@ class OwnAudioSourceTest {
         }
     }
 
+    @Test fun `a dislike is a PUT of the value dislike on the track, offered as a capability`() = runBlocking<Unit> {
+        val (stub, src) = stub { if (it.url.encodedPath == "/api/v2/me/feedback/track/t1") noContent() else null }
+        stub.use {
+            assertTrue(Capability.DISLIKES in src.capabilities)
+            src.dislike("$SERVER|t1")
+            val request = stub.requests.single { it.url.encodedPath == "/api/v2/me/feedback/track/t1" }
+            assertEquals("PUT", request.method)
+            assertEquals("dislike", (OwnAudioJson.parseToJsonElement(request.text()) as JsonObject)["value"]!!.jsonPrimitive.content)
+        }
+    }
+
     @Test fun `a play counted goes to the API, with how long it was heard and a stable id`() = runBlocking<Unit> {
         val (stub, src) = stub { if (it.url.encodedPath == "/api/v2/me/plays") json("""[{"client_id":"x","status":"ok"}]""") else null }
         stub.use {

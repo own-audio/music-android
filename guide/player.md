@@ -29,7 +29,11 @@ The player is always dark. From top to bottom:
   right stops playback.
 - The cover. Swipe it left for the next song, right for the previous one. A running sleep timer
   shows its time on the cover.
-- The title, and the star to make the song a favorite.
+- The title, and the star to make the song a favorite. On an own.audio server, the thumb down on
+  the other side means "not for me": the player moves on to the next song, and the server plays
+  that one less often in your mixes and smart playlists. It wears off over a few months; the song
+  stays in the library and nothing changes for the rest of the family. The web app lists the
+  songs you turned down, so you can take one back.
 - The artist and album.
 - The format, for example **FLAC · 44.1 kHz · 16-bit**, with the volume leveling change added,
   such as **-2.5 dB**.

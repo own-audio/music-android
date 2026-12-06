@@ -46,6 +46,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -137,6 +138,8 @@ data class PlayerUi(
     val equalizerOn: Boolean = false,
     /** The song playing can be identified (own.audio, the listener's own): the Identify tool. */
     val canIdentify: Boolean = false,
+    /** own.audio online: the thumb down ("not for me") opposite the star. */
+    val canDislike: Boolean = false,
 )
 
 enum class PlayerSheet { QUEUE, SLEEP, CROSSFADE, LYRICS, EQUALIZER, CHAPTERS }
@@ -163,6 +166,7 @@ fun PlayerContent(
     tickMs: Long = 250,
     onIdentify: () -> Unit = {},
     onUndoIdentify: () -> Unit = {},
+    onDislike: () -> Unit = {},
 ) {
     val track = ui.state.currentTrack
     val palette = LocalPalette.current
@@ -215,7 +219,7 @@ fun PlayerContent(
                 ) {
                     Spacer(Modifier.weight(1f))
                     Cover(ui, coverSide, onNext, onPrevious)
-                    Titles(ui, onFavorite, onChapters = { onSheet(PlayerSheet.CHAPTERS) })
+                    Titles(ui, onFavorite, onDislike, onChapters = { onSheet(PlayerSheet.CHAPTERS) })
                     Scrubber(progress, onSeek, tickMs, Modifier.padding(horizontal = Tokens.Spacing.screenEdge))
                     Transport(ui, progress, onToggle, onNext, onPrevious)
                     ui.error?.let { Text(it, color = palette.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
@@ -269,7 +273,7 @@ private fun Cover(ui: PlayerUi, side: androidx.compose.ui.unit.Dp, onNext: () ->
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Titles(ui: PlayerUi, onFavorite: () -> Unit, onChapters: () -> Unit) {
+private fun Titles(ui: PlayerUi, onFavorite: () -> Unit, onDislike: () -> Unit, onChapters: () -> Unit) {
     val state = ui.state
     val track = state.currentTrack
     val chapter = state.chapterIndex?.let { state.chapters.getOrNull(it) }
@@ -285,6 +289,15 @@ private fun Titles(ui: PlayerUi, onFavorite: () -> Unit, onChapters: () -> Unit)
                 modifier = Modifier.padding(horizontal = Tokens.minTarget).asHeading()
                     .then(if (still) Modifier else Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2_000)),
             )
+            if (track != null && ui.canDislike) {
+                IconButton(onClick = onDislike, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(
+                        Icons.Outlined.ThumbDown,
+                        contentDescription = stringResource(R.string.not_for_me),
+                        tint = Color.White.copy(alpha = 0.8f),
+                    )
+                }
+            }
             if (track != null) {
                 IconButton(onClick = onFavorite, modifier = Modifier.align(Alignment.CenterEnd)) {
                     Icon(

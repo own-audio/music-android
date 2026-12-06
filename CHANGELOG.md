@@ -5,6 +5,14 @@ All notable changes to own.audio Music for Android. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Not for Me" on own.audio: a thumb down left of the title in the player, opposite the star, as
+  in the iOS app. It sends `PUT /api/v2/me/feedback/track/{id}` with `dislike` (the server plays
+  the song less often in this listener's mixes and smart playlists, wearing off over months; the
+  library and the family are untouched) and moves to the next song. Shown where the source offers
+  the new `DISLIKES` capability (own.audio), not offline.
+
 ## [1.0.3] - 2026-12-01
 
 - Seeking works in MP3s without a seek table streamed from a server behind Cloudflare. Cloudflare leaves the file's length out of a plain answer, and without it the player refused to move the position: the thumb jumped back. Streams now start with a `Range: bytes=0-` request, whose answer has the length. A song partly in the listening cache from before may need to play on past the cached part once first.

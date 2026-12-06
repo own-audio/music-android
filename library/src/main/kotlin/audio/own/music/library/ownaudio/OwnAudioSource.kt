@@ -62,6 +62,7 @@ import audio.own.kit.ownaudio.setContributorImage
 import audio.own.kit.ownaudio.setFavourite
 import audio.own.kit.ownaudio.setPlaylistImage
 import audio.own.kit.ownaudio.setPlaylistVisibility
+import audio.own.kit.ownaudio.setFeedback
 import audio.own.kit.ownaudio.setRating
 import audio.own.kit.ownaudio.setTrackChapters
 import audio.own.kit.ownaudio.setTrackImage
@@ -185,7 +186,7 @@ class OwnAudioSource(
     private val identifyAnswer = AtomicReference<Optional<IdentifyAvailability>?>(null)
 
     /** No instant mix: the server has nothing to pick similar songs from. */
-    override val capabilities: Set<Capability> = setOf(Capability.RATINGS, Capability.LOWER_BITRATE)
+    override val capabilities: Set<Capability> = setOf(Capability.RATINGS, Capability.LOWER_BITRATE, Capability.DISLIKES)
     override val albumSorts: List<AlbumSort> = AlbumSort.entries.toList()
     override val identifyClient: OwnAudioClient get() = client
 
@@ -362,6 +363,15 @@ class OwnAudioSource(
             dao.deleteFavourite(serverId, itemKind.wire, raw)
         }
         listener.setFavourite(raw, isFavorite)
+    }
+
+    /**
+     * The server picks the song less often for this listener's mixes and smart playlists, wearing
+     * off over months; the library and everyone else are untouched.
+     */
+    override suspend fun dislike(songId: String) {
+        val raw = apiId(songId)
+        api<Unit> { client.setFeedback(ItemKind.TRACK, raw, "dislike") }
     }
 
     /**

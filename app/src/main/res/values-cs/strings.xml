@@ -55,6 +55,7 @@
     <string name="add_to_queue">Přidat do fronty</string>
     <string name="favorite">Oblíbit</string>
     <string name="unfavorite">Odebrat z oblíbených</string>
+    <string name="not_for_me">Nelíbí se mi</string>
     <string name="rate">Hodnotit</string>
     <string name="rating_stars">Hodnocení: %1$s</string>
     <string name="clear_rating">Zrušit hodnocení</string>

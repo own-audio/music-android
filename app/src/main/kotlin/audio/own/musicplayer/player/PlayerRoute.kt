@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import audio.own.core.designsystem.theme.AccentChoice
 import audio.own.core.designsystem.theme.OwnAudioTheme
+import audio.own.music.library.Capability
 import audio.own.music.library.FavoriteKind
 import audio.own.music.library.MusicSource
 import audio.own.music.library.model.Lyrics
@@ -95,7 +96,11 @@ fun PlayerRoute(container: AppContainer, onClose: () -> Unit, onError: (Throwabl
     }
     OwnAudioTheme(accent = accent, darkTheme = true) {
         PlayerContent(
-            ui = PlayerUi(state, sleep, errorText, starred, settings.crossfadeEnabled, eq.enabled, canIdentify = identifiable != null),
+            ui = PlayerUi(
+                state, sleep, errorText, starred, settings.crossfadeEnabled, eq.enabled,
+                canIdentify = identifiable != null,
+                canDislike = !offline.isOffline && container.sources.sourceOf(track.id)?.capabilities?.contains(Capability.DISLIKES) == true,
+            ),
             progress = model::progress,
             onClose = onClose,
             onStop = model::stop,
@@ -111,6 +116,15 @@ fun PlayerRoute(container: AppContainer, onClose: () -> Unit, onError: (Throwabl
             onSheet = { sheet = it },
             onIdentify = { identifiable?.let(container.ownAudio::identify) },
             onUndoIdentify = { identifiable?.let(container.ownAudio::askUndoIdentify) },
+            // Moves on at once: nobody wants to sit through what they just turned down.
+            onDislike = {
+                val id = track.id
+                scope.launch {
+                    runCatching { container.sources.sourceOf(id)?.dislike(id) ?: error("no source") }
+                        .onSuccess { if (model.state.value.currentTrack?.id == id) model.next() }
+                        .onFailure(onError)
+                }
+            },
         )
         when (sheet) {
             PlayerSheet.QUEUE -> PlayerSheetFrame(stringResource(R.string.queue), onDismiss = { sheet = null }, fullHeight = true) {

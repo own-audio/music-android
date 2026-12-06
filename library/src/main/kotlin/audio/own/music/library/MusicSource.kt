@@ -34,6 +34,9 @@ enum class Capability {
      * plays it never heard about (made offline) are reported afterwards.
      */
     COUNTS_PLAYS_FROM_REPORTS,
+
+    /** "Not for me" on a song: the server plays it less often in the listener's mixes. */
+    DISLIKES,
 }
 
 /** Album orders a source can list in. [HIGHEST_RATED] needs [Capability.RATINGS]. */
@@ -126,6 +129,9 @@ interface MusicSource {
 
     /** 1–5, or 0 to clear. */
     suspend fun setRating(id: String, rating: Int)
+
+    /** "Not for me"; only where [Capability.DISLIKES] is offered. */
+    suspend fun dislike(songId: String): Unit = throw SourceError.Unsupported()
 
     // Playlists
     suspend fun playlists(): List<Playlist>

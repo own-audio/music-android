@@ -55,6 +55,7 @@
     <string name="add_to_queue">Add to Queue</string>
     <string name="favorite">Favorite</string>
     <string name="unfavorite">Unfavorite</string>
+    <string name="not_for_me">Not for Me</string>
     <string name="rate">Rate</string>
     <string name="rating_stars">Rating: %1$s</string>
     <string name="clear_rating">Clear Rating</string>
