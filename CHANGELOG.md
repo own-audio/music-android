@@ -5,6 +5,8 @@ All notable changes to own.audio Music for Android. The format follows
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-06
+
 ### Added
 
 - "Not for Me" on own.audio: a thumb down left of the title in the player, opposite the star, as

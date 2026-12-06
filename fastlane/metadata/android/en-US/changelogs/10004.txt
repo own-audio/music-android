@@ -1,0 +1,1 @@
+New: upload music from this phone or tablet to your own.audio server, one song or whole folders, and it keeps going in the background. "Not for Me" in the player plays a song less often in your mixes. Plays now tell the server how they ended, so smart playlists learn from this phone too. Feedback: hello@own.audio
