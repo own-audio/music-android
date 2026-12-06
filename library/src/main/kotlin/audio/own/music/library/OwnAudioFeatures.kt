@@ -57,8 +57,12 @@ data class OfflineEdit(
         /** A song or an album; 0 takes the rating away. */
         data class Rating(val kind: FavoriteKind, val rating: Int) : Change
 
-        /** A song heard for [heardMs] from [startedAt]. */
-        data class Played(val startedAt: Instant, val heardMs: Long) : Change
+        /**
+         * A song heard for [heardMs] from [startedAt]. [endedReason] (`completed`, `skipped`,
+         * `stopped`, `replaced`) for a listening reported whole when it ended; null for a play
+         * counted partway, or one whose end the app never saw.
+         */
+        data class Played(val startedAt: Instant, val heardMs: Long, val endedReason: String? = null) : Change
     }
 }
 
@@ -81,6 +85,20 @@ data class EditResult(
     /** The server's code for a refusal: `not_found`, `invalid_body`, `unsupported_kind`. */
     val code: String? = null,
 )
+
+/**
+ * A source that records every listening with how it ended (heard time, and whether it was played
+ * out, skipped, stopped or replaced) rather than only plays that passed a threshold. The server
+ * builds the listener's taste from those endings, so it wants them all, short skips included.
+ * Sent through [push].
+ */
+interface ListeningSessions : BatchedOfflineEdits {
+    /**
+     * False while the server can't take them (signed in the old way, or signed out): plays then
+     * go as before.
+     */
+    val takesListeningSessions: Boolean
+}
 
 /**
  * A source that says when the library changed elsewhere, so the catalogue catches up at once

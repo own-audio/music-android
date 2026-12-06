@@ -79,6 +79,8 @@ class MusicPlayer(private val config: Config) {
         val resumeStore: ResumeStore? = null,
         val effects: DeckEffectsFactory = DynamicsProcessingEffects.FACTORY,
         val idleReleaseMs: Long = IdleDecoderRelease.DEFAULT_DELAY_MS,
+        /** The clock listening sessions are dated and timed by. */
+        val now: () -> Long = System::currentTimeMillis,
     )
 
     interface Listener {
@@ -87,6 +89,15 @@ class MusicPlayer(private val config: Config) {
 
         /** Now playing and plays, for the source's scrobble or `POST /me/plays`. */
         fun onScrobble(event: ScrobbleTracker.Event) {}
+
+        /** A listening ended (played out, skipped, stopped, replaced), for servers that take them whole. */
+        fun onListening(session: ListeningSessionTracker.Session) {}
+
+        /**
+         * The listening not ended yet, on every event and every 15 s while playing; null when
+         * none is open. Kept so that one the app never sees end (it was closed) isn't lost.
+         */
+        fun onListeningInProgress(session: ListeningSessionTracker.Session?) {}
 
         /** Every 15 s while playing, and on pause: Jellyfin progress, concert resume points. */
         fun onProgress(trackId: String, positionMs: Long, isPlaying: Boolean) {}
@@ -154,6 +165,7 @@ class MusicPlayer(private val config: Config) {
     private var lastProgressAt = 0L
 
     private val scrobbles = ScrobbleTracker(send = { listener.onScrobble(it) })
+    private val listenings = ListeningSessionTracker(now = config.now, send = { listener.onListening(it) })
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -199,6 +211,7 @@ class MusicPlayer(private val config: Config) {
     private fun load(tracks: List<Track>, startTrackId: String?, positionMs: Long, shuffle: Boolean, containerId: String?) {
         cancelFade()
         cancelPrefetch()
+        endListening(ListeningSessionTracker.EndReason.REPLACED)
         for (track in tracks) trackById[track.id] = track
         queue = PlayQueue(tracks, startTrackId)
         if (shuffle) queue.shuffleFromStart()
@@ -433,6 +446,7 @@ class MusicPlayer(private val config: Config) {
     fun stop() {
         cancelFade()
         cancelPrefetch()
+        endListening(ListeningSessionTracker.EndReason.STOPPED)
         active.exo.stop()
         active.exo.clearMediaItems()
         queue = PlayQueue(emptyList())
@@ -466,6 +480,7 @@ class MusicPlayer(private val config: Config) {
             queue.jumpTo(id)
             if (deck.exo.isPlaying && (previous != id || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)) {
                 scrobbles.started(id, trackById[id]?.durationSecs)
+                listening { started(id, deck.exo.currentPosition) }
             }
             if (prefetching?.request?.mediaId == id) prefetching = null
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) skipUnplayableIfOffline()
@@ -482,8 +497,11 @@ class MusicPlayer(private val config: Config) {
             if (isPlaying) {
                 lastTrackId = id
                 scrobbles.started(id, trackById[id]?.durationSecs)
+                listening { started(id, deck.exo.currentPosition) }
             } else {
                 scrobbles.stopped(id, isEnd = false)
+                // A pause, or a stall while buffering: the listening goes on when the audio does.
+                listening { stopped(id, deck.exo.currentPosition, ListeningSessionTracker.Stop.Paused) }
                 if (!deck.exo.playWhenReady) {
                     listener.onProgress(id, deck.exo.currentPosition, false)
                     saveLastQueue()
@@ -501,6 +519,7 @@ class MusicPlayer(private val config: Config) {
             Player.STATE_READY -> failures = 0
             Player.STATE_ENDED -> {
                 deck.exo.currentMediaItem?.mediaId?.let { scrobbles.stopped(it, isEnd = true) }
+                endListening(ListeningSessionTracker.EndReason.COMPLETED, deck)
                 lastTrackId = null
                 clearLastQueue()
                 containerId?.let { config.resumeStore?.clearResume(it) }
@@ -513,6 +532,8 @@ class MusicPlayer(private val config: Config) {
     private fun onPausedAtEndOfItem(deck: Deck) {
         val exo = deck.exo
         if (sleepTimer.consumeEndOfItem()) {
+            // The song played to its end; moving on to the next one below is no skip.
+            endListening(ListeningSessionTracker.EndReason.COMPLETED, deck)
             // Stays paused, but on the next song's start, so Play goes on with the queue.
             val next = nextIndex(exo)
             if (next != null && next != exo.currentMediaItemIndex) exo.seekTo(next, 0)
@@ -533,6 +554,42 @@ class MusicPlayer(private val config: Config) {
         listener.onPlaybackError(error, stopped = false)
         exo.seekTo(next, 0)
         exo.prepare()
+    }
+
+    /**
+     * A jump in the active deck's position. A seek inside the song is not listening; a seek to
+     * another song (next, previous, a jump in the queue, a controller) is a skip; the player
+     * moving on by itself (gapless, Repeat) is the end of the song.
+     */
+    private fun onDiscontinuity(deck: Deck, old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+        val oldId = old.mediaItem?.mediaId ?: return
+        val newId = new.mediaItem?.mediaId
+        when (reason) {
+            Player.DISCONTINUITY_REASON_AUTO_TRANSITION ->
+                listening { stopped(oldId, old.positionMs, ListeningSessionTracker.Stop.Ended(ListeningSessionTracker.EndReason.COMPLETED)) }
+            Player.DISCONTINUITY_REASON_SEEK, Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> listening {
+                if (oldId == newId && old.mediaItemIndex == new.mediaItemIndex) {
+                    stopped(oldId, old.positionMs, ListeningSessionTracker.Stop.Seeked)
+                    if (deck.exo.isPlaying) started(oldId, new.positionMs)
+                } else {
+                    stopped(oldId, old.positionMs, ListeningSessionTracker.Stop.Ended(ListeningSessionTracker.EndReason.SKIPPED))
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /** Ends the listening of what [deck] plays, at its position. */
+    private fun endListening(reason: ListeningSessionTracker.EndReason, deck: Deck = active) {
+        val id = deck.exo.currentMediaItem?.mediaId ?: return
+        listening { stopped(id, deck.exo.currentPosition, ListeningSessionTracker.Stop.Ended(reason)) }
+    }
+
+    private fun listening(event: ListeningSessionTracker.() -> Unit) {
+        val before = listenings.inProgress
+        listenings.event()
+        val after = listenings.inProgress
+        if (before != after) listener.onListeningInProgress(after)
     }
 
     // Offline
@@ -595,10 +652,12 @@ class MusicPlayer(private val config: Config) {
             scheduleFadeIfDue(duration, position)
             updateChapterMetadata()
             scrobbles.tick()
+            exo.currentMediaItem?.mediaId?.let { listenings.tick(it, position) }
             val now = SystemClock.elapsedRealtime()
             if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
                 lastProgressAt = now
                 exo.currentMediaItem?.mediaId?.let { listener.onProgress(it, position, true) }
+                listener.onListeningInProgress(listenings.inProgress)
             }
             handler.postDelayed(this, TICK_MS)
         }
@@ -689,6 +748,8 @@ class MusicPlayer(private val config: Config) {
         if (!isFullyAvailable(exo.getMediaItemAt(next))) return false
         val items = (0 until exo.mediaItemCount).map(exo::getMediaItemAt)
         val incoming = if (outgoing === deckA) deckB else deckA
+        // The outgoing song is played out: its listening ends as it starts to fade.
+        endListening(ListeningSessionTracker.EndReason.COMPLETED, outgoing)
 
         // One deck asks for audio focus at a time: two players of one app would take it from
         // each other, and the outgoing one would pause mid-fade.
@@ -881,6 +942,10 @@ class MusicPlayer(private val config: Config) {
 
         override fun onPlayerError(error: PlaybackException) {
             if (isActive) onError(this, error)
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (isActive) onDiscontinuity(this, oldPosition, newPosition, reason)
         }
 
         override fun onTracksChanged(tracks: Tracks) = onFormat(this, tracks)

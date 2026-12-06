@@ -20,6 +20,7 @@ import audio.own.player.core.PlaybackDataSources
 import audio.own.player.core.PlayerSetup
 import audio.own.player.core.ProxyMemory
 import audio.own.player.music.MusicMediaItems
+import audio.own.player.music.ListeningSessionTracker
 import audio.own.player.music.MusicPlayer
 import audio.own.player.music.ScrobbleTracker
 import audio.own.player.music.lastQueueStore
@@ -63,6 +64,8 @@ class PlaybackStack(
     private val localFile: (String) -> Uri? = { null },
     /** A counted play, for the outbox (stored first, sent when the server can be reached). */
     private val recordPlay: (suspend (trackId: String, startedAtMs: Long, heardMs: Long) -> Unit)? = null,
+    /** A whole listening with how it ended, for the outbox (own.audio's `/sync/push`). */
+    private val recordListening: (suspend (ListeningSessionTracker.Session) -> Unit)? = null,
     /** A song started: a downloaded one moves to the back of the line for Keep at Most. */
     private val onTrackStarted: (String) -> Unit = {},
 ) {
@@ -106,8 +109,12 @@ class PlaybackStack(
         enabled = { settings.current.reportPlays },
         scope = io,
         recordPlay = recordPlay,
+        recordListening = recordListening,
         onError = { log.error("plays", it) },
     )
+
+    /** The listening not ended yet, kept between launches. */
+    private val listeningInProgress = ListeningInProgressStore(app.getSharedPreferences("listening", Context.MODE_PRIVATE))
 
     /** Concerts: their chapters, resume point and saved position (own.audio). */
     val concerts = ConcertTracker(
@@ -123,6 +130,10 @@ class PlaybackStack(
     var onActivePlayerChanged: ((Player) -> Unit)? = null
 
     init {
+        // A listening the last run never saw end (the app was closed, often while paused in the
+        // background) goes as far as it got, with no reason: the server reads that as "don't
+        // know" rather than as a skip or a stop.
+        listeningInProgress.take()?.let(reporter::listened)
         music.listener = object : MusicPlayer.Listener {
             override fun onActivePlayerChanged(player: Player) {
                 onActivePlayerChanged?.invoke(player)
@@ -133,6 +144,14 @@ class PlaybackStack(
                     is ScrobbleTracker.Event.NowPlaying -> reporter.started(event.key, music.player.currentPosition)
                     is ScrobbleTracker.Event.Played -> reporter.played(event.key, event.startedAtMs, (event.heardSecs * 1000).toLong())
                 }
+            }
+
+            override fun onListening(session: ListeningSessionTracker.Session) {
+                reporter.listened(session)
+            }
+
+            override fun onListeningInProgress(session: ListeningSessionTracker.Session?) {
+                listeningInProgress.keep(session?.takeIf { settings.current.reportPlays })
             }
 
             override fun onProgress(trackId: String, positionMs: Long, isPlaying: Boolean) {
@@ -178,6 +197,26 @@ class PlaybackStack(
 
     fun clearError() {
         _error.value = null
+    }
+}
+
+/** The listening in progress, written on every player event and every 15 s while playing. */
+class ListeningInProgressStore(private val prefs: SharedPreferences) {
+    fun keep(session: ListeningSessionTracker.Session?) {
+        prefs.edit {
+            if (session == null) remove(KEY) else putString(KEY, Json.encodeToString(ListeningSessionTracker.Session.serializer(), session))
+        }
+    }
+
+    /** What was kept, once: it is forgotten as it is read. */
+    fun take(): ListeningSessionTracker.Session? {
+        val json = prefs.getString(KEY, null) ?: return null
+        prefs.edit { remove(KEY) }
+        return runCatching { Json.decodeFromString(ListeningSessionTracker.Session.serializer(), json) }.getOrNull()
+    }
+
+    private companion object {
+        const val KEY = "inProgress"
     }
 }
 

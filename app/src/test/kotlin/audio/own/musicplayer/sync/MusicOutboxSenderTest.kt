@@ -1,6 +1,7 @@
 package audio.own.musicplayer.sync
 
 import audio.own.core.sync.Delivery
+import audio.own.core.sync.Outbox
 import audio.own.core.sync.PendingChange
 import audio.own.core.sync.PendingPlay
 import audio.own.music.library.BatchedOfflineEdits
@@ -10,6 +11,9 @@ import audio.own.music.library.MusicSource
 import audio.own.music.library.OfflineEdit
 import audio.own.music.library.SourceError
 import audio.own.musicplayer.library.FakeMusicSource
+import audio.own.player.music.ListeningSessionTracker.EndReason
+import audio.own.player.music.ListeningSessionTracker.Session
+import java.time.Instant
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -97,5 +101,45 @@ class MusicOutboxSenderTest {
         assertEquals(listOf(Delivery.DROP), MusicOutboxSender({ null }, { false }).sendChanges("s", listOf(favourite("s|t1", true))))
         val kept = runCatching { MusicOutboxSender({ null }, { true }).sendChanges("s", listOf(favourite("s|t1", true))) }
         assertTrue(kept.exceptionOrNull() is IOException)
+    }
+    @Test
+    fun `a listening goes to own_audio with its heard time, its end and how it ended`() = runTest {
+        val server = Batched()
+        val change = AppSync.listeningChange(Session("s|t1", 5_000, 65_000, 41_000, EndReason.SKIPPED))!!
+        assertEquals(Outbox.playId("s|t1", 5_000), change.clientId)
+        assertEquals(listOf(Delivery.DONE), MusicOutboxSender({ server }, { true }).sendChanges("s", listOf(change)))
+        val sent = server.pushed.single()
+        assertEquals("s|t1@5000", sent.clientId)
+        assertEquals(OfflineEdit.Change.Played(Instant.ofEpochMilli(5_000), 41_000, "skipped"), sent.change)
+        assertEquals(Instant.ofEpochMilli(65_000), sent.madeAt)
+    }
+
+    @Test
+    fun `one the app never saw end goes without a reason`() = runTest {
+        val server = Batched()
+        MusicOutboxSender({ server }, { true }).sendChanges("s", listOfNotNull(AppSync.listeningChange(Session("s|t1", 5_000, 20_000, 15_000, null))))
+        assertEquals(OfflineEdit.Change.Played(Instant.ofEpochMilli(5_000), 15_000, null), server.pushed.single().change)
+    }
+
+    @Test
+    fun `a refused listening is dropped, and nothing on screen is undone`() = runTest {
+        val change = AppSync.listeningChange(Session("s|gone", 5_000, 20_000, 15_000, EndReason.COMPLETED))!!
+        val server = Batched().apply { refused = setOf(change.clientId) }
+        val undone = ArrayList<String>()
+        assertEquals(listOf(Delivery.DROP), MusicOutboxSender({ server }, { true }) { undone += it.itemId }.sendChanges("s", listOf(change)))
+        assertTrue(undone.isEmpty())
+    }
+
+    @Test
+    fun `a listening for a server without sync push is dropped, the favourite beside it still sent`() = runTest {
+        val calls = ArrayList<String>()
+        val server = object : MusicSource by FakeMusicSource() {
+            override suspend fun setFavorite(kind: FavoriteKind, id: String, isFavorite: Boolean) {
+                calls += "fav $id"
+            }
+        }
+        val play = AppSync.listeningChange(Session("s|t1", 5_000, 20_000, 15_000, EndReason.COMPLETED))!!
+        assertEquals(listOf(Delivery.DROP, Delivery.DONE), MusicOutboxSender({ server }, { true }).sendChanges("s", listOf(play, favourite("s|t2", true))))
+        assertEquals(listOf("fav s|t2"), calls)
     }
 }

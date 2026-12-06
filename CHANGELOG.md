@@ -13,6 +13,21 @@ All notable changes to own.audio Music for Android. The format follows
   library and the family are untouched) and moves to the next song. Shown where the source offers
   the new `DISLIKES` capability (own.audio), not offline.
 
+### Changed
+
+- Plays on own.audio are reported the way the server learns taste from them, as in the iOS app:
+  every listening of three seconds or more, not only those past the half-song-or-four-minutes
+  mark, each with how it ended (`completed` when played out, crossfade and gapless included;
+  `skipped` on next, previous or a jump in the queue; `stopped` on Stop; `replaced` when
+  something else was started) and the audio actually heard as `listened_ms` (the position moved
+  while playing: pauses, seeks and stalls don't count; it was the time since the start). The
+  server counts only plays with an ending for a listener's track preference, so until now plays
+  from the phone added nothing to smart playlists. A pause no longer ends a listening; one the
+  app never saw end (closed meanwhile) is sent at the next launch without a reason. They go
+  through `/sync/push` from the outbox, waiting on the device while offline, with `device_kind`
+  `android`. Subsonic and Jellyfin servers are reported to exactly as before. The **Report Plays
+  to the Server** footer, the guide and the privacy policy say so.
+
 ## [1.0.3] - 2026-12-01
 
 - Seeking works in MP3s without a seek table streamed from a server behind Cloudflare. Cloudflare leaves the file's length out of a plain answer, and without it the player refused to move the position: the thumb jumped back. Streams now start with a `Range: bytes=0-` request, whose answer has the length. A song partly in the listening cache from before may need to play on past the cached part once first.

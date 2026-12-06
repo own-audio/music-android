@@ -13,7 +13,7 @@ It talks only to:
 
 - **the servers you add**: your sign-in, requests for your library, the music and covers you
   play, your favorites, ratings and playlists, and, unless you turn off **Report Plays to the
-  Server**, what you played;
+  Server**, what you played (and, on an own.audio server, what you skipped);
 - **the Cover Art Archive** (coverartarchive.org), only when you identify songs on an own.audio
   server, for the covers of the candidate releases;
 - **Apple**, only if you choose **Continue with Apple** for an own.audio server. Apple's page

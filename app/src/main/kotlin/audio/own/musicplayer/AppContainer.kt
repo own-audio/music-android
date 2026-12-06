@@ -259,6 +259,7 @@ class AppContainer(context: Context) {
             proxyMemory = proxyMemory,
             localFile = downloads::localFile,
             recordPlay = { id, started, heard -> sync.recordPlay(id, started, heard) },
+            recordListening = sync::recordListening,
             onTrackStarted = { id -> if (downloads.isDownloaded(id)) scope.launch { downloads.notePlayed(id) } },
         )
         scope.launch {

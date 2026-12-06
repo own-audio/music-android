@@ -21,6 +21,7 @@ import audio.own.music.library.SourceError
 import audio.own.musicplayer.app.AppLog
 import audio.own.musicplayer.library.LibraryModel
 import audio.own.musicplayer.servers.ServersModel
+import audio.own.player.music.ListeningSessionTracker
 import java.io.IOException
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * What the phone owes its servers, and how it hears from them: the outbox (favourites and
@@ -110,6 +113,15 @@ class AppSync(
         flushSoon()
     }
 
+    /**
+     * A whole listening, for a server that takes them (own.audio): kept with the other changes,
+     * since it goes through `/sync/push` with them, and never as a scrobble.
+     */
+    suspend fun recordListening(session: ListeningSessionTracker.Session) {
+        outbox.recordChange(listeningChange(session) ?: return)
+        flushSoon()
+    }
+
     // endregion
 
     // region Sending
@@ -154,6 +166,18 @@ class AppSync(
         const val OP_FAVOURITE = "favourite"
         const val OP_RATING = "rating"
 
+        /** A listening session ([recordListening]); its end is the change's `madeAt`. */
+        const val OP_PLAY = "play"
+
+        fun listeningChange(session: ListeningSessionTracker.Session): PendingChange? {
+            val serverId = CompositeId.split(session.key)?.first ?: return null
+            val value = Json.encodeToString(ListeningValue.serializer(), ListeningValue(session.startedAtMs, session.heardMs, session.endedReason?.wire))
+            return PendingChange(
+                serverId = serverId, itemId = session.key, op = OP_PLAY, value = value,
+                clientId = Outbox.playId(session.key, session.startedAtMs), madeAt = maxOf(session.endedAtMs, session.startedAtMs),
+            )
+        }
+
         fun isNetwork(e: Throwable): Boolean = e is IOException || e is SourceError.Network || e is SourceError.Offline ||
             e is OwnAudioException.Network || e is OwnAudioException.Offline || (e is SourceError.Http && e.status >= 500)
     }
@@ -182,7 +206,7 @@ class MusicOutboxSender(
                     if (answer == null || answer.accepted) {
                         Delivery.DONE
                     } else {
-                        onRefused(change)
+                        if (change.op != AppSync.OP_PLAY) onRefused(change)
                         Delivery.DROP
                     }
                 }
@@ -193,7 +217,11 @@ class MusicOutboxSender(
                 // Signed in the old way, or the request was refused: one at a time below.
             }
         }
-        return changes.map { change -> one { send(source, change) }.also { if (it == Delivery.DROP) onRefused(change) } }
+        return changes.map { change ->
+            // A listening is not a scrobble: without /sync/push it has nowhere to go.
+            if (change.op == AppSync.OP_PLAY) return@map Delivery.DROP
+            one { send(source, change) }.also { if (it == Delivery.DROP) onRefused(change) }
+        }
     }
 
     override suspend fun sendPlays(serverId: String, plays: List<PendingPlay>): List<Delivery> {
@@ -241,8 +269,16 @@ class MusicOutboxSender(
         val change = when (op) {
             AppSync.OP_FAVOURITE -> OfflineEdit.Change.Favorite(favoriteKind, value.toBoolean())
             AppSync.OP_RATING -> OfflineEdit.Change.Rating(favoriteKind, value?.toIntOrNull() ?: 0)
+            AppSync.OP_PLAY -> {
+                val play = value?.let { runCatching { Json.decodeFromString(ListeningValue.serializer(), it) }.getOrNull() } ?: return null
+                OfflineEdit.Change.Played(Instant.ofEpochMilli(play.startedAt), play.heardMs, play.endedReason)
+            }
             else -> return null
         }
         return OfflineEdit(clientId, itemId, change, Instant.ofEpochMilli(madeAt))
     }
 }
+
+/** A listening as the outbox keeps it, in [PendingChange.value]. */
+@Serializable
+internal data class ListeningValue(val startedAt: Long, val heardMs: Long, val endedReason: String? = null)

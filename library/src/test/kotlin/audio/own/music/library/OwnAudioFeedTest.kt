@@ -291,6 +291,11 @@ class OwnAudioFeedTest {
             assertEquals(at, play.startedAt)
             assertEquals(at.plusSeconds(121), play.endedAt)
             assertEquals("c3", play.clientId)
+            assertEquals(null, play.endedReason)
+            assertEquals("android", play.deviceKind)
+            val skipped = src.change(OfflineEdit("c4", "$SERVER|t1", OfflineEdit.Change.Played(at, 9_000, endedReason = "skipped"), at.plusSeconds(10)))
+            assertEquals("skipped", skipped.endedReason)
+            assertEquals(9_000L, skipped.listenedMs)
         }
     }
 
@@ -299,6 +304,16 @@ class OwnAudioFeedTest {
             val edits = (0 until 1001).map { OfflineEdit("c$it", "$SERVER|t$it", OfflineEdit.Change.Favorite(FavoriteKind.SONG, true), Instant.now()) }
             source(stub).push(edits)
             assertEquals(3, stub.requests.size)
+        }
+    }
+
+    @Test fun `a listening goes out with how it ended and the device kind`() = runBlocking {
+        StubServer { json("""[{"client_id":"p","status":"ok"}]""") }.use { stub ->
+            val at = Instant.ofEpochSecond(1_791_000_000)
+            source(stub).push(listOf(OfflineEdit("p", "$SERVER|t1", OfflineEdit.Change.Played(at, 9_000, endedReason = "skipped"), at.plusSeconds(10))))
+            val body = stub.requests.single().body!!.utf8()
+            assertTrue(body, "\"op\":\"play\"" in body && "\"listened_ms\":9000" in body)
+            assertTrue(body, "\"ended_reason\":\"skipped\"" in body && "\"device_kind\":\"android\"" in body)
         }
     }
 

@@ -1,7 +1,9 @@
 package audio.own.musicplayer.player
 
 import audio.own.music.library.Capability
+import audio.own.music.library.ListeningSessions
 import audio.own.music.library.MusicSource
+import audio.own.player.music.ListeningSessionTracker
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -16,6 +18,9 @@ import kotlinx.coroutines.launch
  * only when it never heard the start (the song played offline); every other server gets each
  * play, through the outbox.
  *
+ * own.audio is told differently: every listening whole, with how it ended ([listened]), and not
+ * the counted play, as music-ios does. The server learns the listener's taste from the skips.
+ *
  * Calls come from the player's thread; the requests go out on [scope].
  */
 class PlayReporter(
@@ -24,6 +29,8 @@ class PlayReporter(
     private val scope: CoroutineScope,
     /** A counted play, stored first and sent when the server can be reached. */
     private val recordPlay: (suspend (trackId: String, startedAtMs: Long, heardMs: Long) -> Unit)?,
+    /** A whole listening, for a server that takes them; stored first like a play. */
+    private val recordListening: (suspend (ListeningSessionTracker.Session) -> Unit)? = null,
     private val onError: (String) -> Unit = {},
 ) {
     /** Tracks whose start the server heard: it counts those plays itself. */
@@ -96,6 +103,8 @@ class PlayReporter(
     fun played(trackId: String, startedAtMs: Long, heardMs: Long) {
         if (!enabled()) return
         if (trackId in reportedLive) return
+        // A server that takes whole listenings gets this one when it ends.
+        if (recordListening != null && sourceOf(trackId)?.let(::takesListenings) == true) return
         scope.launch {
             try {
                 val outbox = recordPlay
@@ -111,6 +120,29 @@ class PlayReporter(
             }
         }
     }
+
+    /**
+     * A listening ended, or one the last run never saw end ([ListeningSessionTracker.Session.endedReason]
+     * null). Only for servers that take them; a server not known yet (just after launch) gets it
+     * recorded, and the outbox drops it if that server doesn't take it.
+     */
+    fun listened(session: ListeningSessionTracker.Session) {
+        if (!enabled() || !session.isWorthReporting) return
+        val record = recordListening ?: return
+        val source = sourceOf(session.key)
+        if (source != null && !takesListenings(source)) return
+        scope.launch {
+            try {
+                record(session)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError("couldn't keep a listening: ${e.message}")
+            }
+        }
+    }
+
+    private fun takesListenings(source: MusicSource) = source is ListeningSessions && source.takesListeningSessions
 
     private fun send(trackId: String, report: suspend (MusicSource) -> Unit) {
         if (!enabled()) return

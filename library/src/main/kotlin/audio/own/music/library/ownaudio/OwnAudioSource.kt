@@ -78,7 +78,6 @@ import audio.own.kit.ownaudio.updateSmartPlaylist
 import audio.own.music.library.AlbumSort
 import audio.own.music.library.AlbumWithSongs
 import audio.own.music.library.ArtworkSource
-import audio.own.music.library.BatchedOfflineEdits
 import audio.own.music.library.Capability
 import audio.own.music.library.CatalogueSyncResult
 import audio.own.music.library.ChangeFeedCatalogue
@@ -94,6 +93,7 @@ import audio.own.music.library.HouseholdSource
 import audio.own.music.library.HouseholdStorage
 import audio.own.music.library.IdentifyAvailability
 import audio.own.music.library.IdentifySource
+import audio.own.music.library.ListeningSessions
 import audio.own.music.library.LiveLibraryUpdates
 import audio.own.music.library.MusicSource
 import audio.own.music.library.OfflineEdit
@@ -167,7 +167,7 @@ class OwnAudioSource(
     private val clock: Clock = Clock.systemUTC(),
 ) : MusicSource,
     ChangeFeedCatalogue,
-    BatchedOfflineEdits,
+    ListeningSessions,
     LiveLibraryUpdates,
     PlaylistDetailsSource,
     SmartPlaylistSource,
@@ -829,6 +829,8 @@ class OwnAudioSource(
      * `/sync/push` in batches. An edit the server's answer leaves out counts as taken: it answered
      * the batch, and sending it again would change nothing.
      */
+    override val takesListeningSessions: Boolean get() = client.tokens?.current != null
+
     override suspend fun push(edits: List<OfflineEdit>): List<EditResult> {
         if (client.tokens?.current == null) throw SourceError.Unsupported()
         val changes = edits.map(::change)
@@ -854,6 +856,7 @@ class OwnAudioSource(
                     startedAt = c.startedAt,
                     endedAt = maxOf(edit.madeAt, c.startedAt),
                     listenedMs = maxOf(c.heardMs, 0),
+                    endedReason = c.endedReason,
                 ),
             )
         }

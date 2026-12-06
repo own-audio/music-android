@@ -141,7 +141,7 @@
     <string name="kbps">%1$d kb/s</string>
     <string name="streaming_footer">Úsporně: server pošle každou skladbu jako menší MP3; server, který to neumí, pošle originál. Jen stažené: na mobilních datech hraje jen to, co je v tomto zařízení. Se zapnutým Spořičem dat se streamuje nejvýš 128 kb/s. Na Wi-Fi a při stahování jde vždy originální soubor.</string>
     <string name="report_plays">Hlásit přehrání serveru</string>
-    <string name="report_plays_footer">Říká serveru, co hraje, a počítá přehrání: u serverů Subsonic po poslechu poloviny skladby nebo čtyř minut, u Jellyfinu podle jeho pravidel. Přehrání bez sítě se odešlou později. Server je může předávat na Last.fm nebo ListenBrainz.</string>
+    <string name="report_plays_footer">Říká serveru, co hraje, a počítá přehrání: u serverů Subsonic po poslechu poloviny skladby nebo čtyř minut, u Jellyfinu podle jeho pravidel. own.audio dostane každou skladbu, kterou posloucháte déle než pár sekund, i s tím, jestli jste ji přeskočili, a přizpůsobí chytré playlisty vašemu vkusu. Přehrání bez sítě se odešlou později. Server je může předávat na Last.fm nebo ListenBrainz.</string>
     <string name="eq_off">Vypnuto</string>
     <string name="offline_no_network">Bez sítě · jen stažená hudba</string>
     <string name="offline_by_choice">Režim offline · jen stažená hudba</string>

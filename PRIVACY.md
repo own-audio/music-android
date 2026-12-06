@@ -14,7 +14,8 @@ data from it.
 
 - **To the servers you add**, and only to them: your sign-in, requests for your library, the
   music and covers you play, your favorites, ratings and playlists, and the songs you have
-  played (servers use these for play counts and "recently played"). What a server does with
+  played (servers use these for play counts and "recently played"; an own.audio server also
+  hears which you skipped, for its smart playlists). What a server does with
   them is up to whoever runs it — you, a friend, or a hosting service with its own policy (for
   own.audio's hosted service: https://www.own.audio/privacy/).
 - **To the Cover Art Archive** (coverartarchive.org), only when you identify songs on an
