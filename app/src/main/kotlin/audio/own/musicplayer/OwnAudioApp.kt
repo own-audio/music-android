@@ -39,6 +39,8 @@ class OwnAudioApp : Application(), SingletonImageLoader.Factory, Configuration.P
         container.log.info("app", "started ${container.versionName} (${container.versionCode})")
         container.scope.launch {
             container.servers.load()
+            // Songs that were going up when the app ended go on.
+            container.uploads.resume()
             container.library.syncActive()
             container.sync.flush()
         }
@@ -67,6 +69,7 @@ class OwnAudioApp : Application(), SingletonImageLoader.Factory, Configuration.P
                 known?.minus(ids)?.forEach { gone ->
                     container.stopMusicOf(gone)
                     container.downloads.removeAll(gone)
+                    container.uploads.forgetServer(gone)
                     container.sync.outbox.forget(gone)
                 }
                 known = ids

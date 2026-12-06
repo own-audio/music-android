@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -124,6 +126,8 @@ fun SettingsContent(
     onPlayback: ((PlaybackSettings) -> PlaybackSettings) -> Unit = {},
     onEqualizer: () -> Unit = {},
     onDownloads: (() -> Unit)? = null,
+    /** Add Music, for an own.audio server. */
+    onAddMusic: (() -> Unit)? = null,
 ) {
     var removing by remember { mutableStateOf<ServerRecord?>(null) }
     var choosingLanguage by remember { mutableStateOf(false) }
@@ -142,6 +146,12 @@ fun SettingsContent(
                 }
             }
             ButtonRow(stringResource(R.string.add_a_server), onClick = onAddServer, icon = Icons.Filled.Add, color = MaterialTheme.colorScheme.primary)
+        }
+
+        if (onAddMusic != null) {
+            Section(header = null) {
+                ButtonRow(stringResource(AppR.string.add_music), onClick = onAddMusic, icon = Icons.Filled.LibraryMusic, modifier = Modifier.testTag("settings.addMusic"))
+            }
         }
 
         Section(header = null, footer = stringResource(AppR.string.downloads_offline_footer)) {

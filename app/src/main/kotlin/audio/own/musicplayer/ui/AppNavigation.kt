@@ -92,6 +92,8 @@ private object Routes {
     const val EQUALIZER = "equalizer"
     const val IDENTIFY = "identify/{id}"
     const val IDENTIFY_RUN = "identify-run/{id}/{run}"
+    const val UPLOAD = "upload"
+    const val ADD_MUSIC = "add-music"
 }
 
 /**
@@ -148,6 +150,7 @@ private fun AppNavHost(container: AppContainer, nav: NavHostController, onError:
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onOpenPlayer = { nav.navigate(Routes.PLAYER) { launchSingleTop = true } },
                     onError = onError,
+                    onUpload = { nav.navigate(Routes.UPLOAD) { launchSingleTop = true } },
                 )
             }
         }
@@ -159,6 +162,10 @@ private fun AppNavHost(container: AppContainer, nav: NavHostController, onError:
             popExitTransition = { slideOutVertically(tween(300)) { it } },
         ) {
             PlayerRoute(container, onClose = { if (nav.currentDestination?.route == Routes.PLAYER) nav.popBackStack() }, onError = onError)
+        }
+        composable(Routes.UPLOAD) { audio.own.musicplayer.uploads.UploadRoute(container, onBack = back) }
+        composable(Routes.ADD_MUSIC) {
+            audio.own.musicplayer.uploads.AddMusicRoute(container, onBack = back, onUpload = { nav.navigate(Routes.UPLOAD) { launchSingleTop = true } })
         }
         composable(Routes.EQUALIZER) {
             val eq by container.playbackSettings.equalizer.settings.collectAsStateWithLifecycle()
@@ -215,6 +222,7 @@ private fun AppNavHost(container: AppContainer, nav: NavHostController, onError:
                 onLanguage = { AppLanguage.apply(it); context.findActivity()?.recreate() },
                 onLicences = { nav.navigate(Routes.LICENCES) },
                 onLogs = { nav.navigate(Routes.LOGS) },
+                onAddMusic = { nav.navigate(Routes.ADD_MUSIC) }.takeIf { servers.active?.kind == audio.own.musicplayer.servers.ServerKinds.OWN_AUDIO },
             )
         }
         composable(Routes.ADD_SERVER) {

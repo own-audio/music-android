@@ -24,6 +24,17 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import audio.own.musicplayer.uploads.AddMusicGuide
+import audio.own.musicplayer.uploads.AddMusicLinks
+import audio.own.musicplayer.uploads.UploadStatus
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,11 +92,22 @@ data class HomeUi(
     val refreshing: Boolean = false,
     /** The first catalogue sync is still running: "No Music Yet" would be wrong. */
     val firstSync: Boolean = false,
-)
+    /** Songs can be uploaded from here to the active server (own.audio with an account). */
+    val canUpload: Boolean = false,
+    /** An own.audio server's web app: an empty library shows how to fill it. */
+    val addMusic: AddMusicLinks? = null,
+    /** Songs going up from this device, or some that didn't make it. */
+    val uploadStatus: UploadStatus? = null,
+) {
+    /** An empty library has nothing to shuffle; the card that says how to fill it takes the top instead. */
+    val isEmptyLibrary: Boolean
+        get() = !isOffline && !firstSync && (content as? Load.Loaded)?.value?.isEmpty == true
+}
 
 /**
  * Home: Shuffle All, then Recently Played, Recently Added (offline: Downloaded Albums) and the
  * playlists. The bar has the server menu (with more than one server), Offline Mode and Settings.
+ * On own.audio, Upload sits next to Shuffle All, and an empty library shows [AddMusicGuide].
  */
 @Composable
 fun HomeContent(
@@ -99,6 +121,9 @@ fun HomeContent(
     onAlbum: (Album) -> Unit,
     onPlaylist: (Playlist) -> Unit,
     onShelf: (String) -> Unit,
+    onUpload: () -> Unit = {},
+    onOpenWeb: () -> Unit = {},
+    onSendLink: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     ListPage(
@@ -115,17 +140,34 @@ fun HomeContent(
     ) { inner ->
         Refreshable(ui.refreshing, onRefresh, Modifier.padding(inner)) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.xl)) {
-                item {
-                    Button(
-                        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onShuffleAll() },
-                        enabled = !ui.shuffling,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.Spacing.screenEdge).padding(top = Tokens.Spacing.md).heightIn(min = Tokens.minTarget),
-                    ) {
-                        if (ui.shuffling) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Filled.Shuffle, contentDescription = null)
-                            Text(stringResource(R.string.shuffle_all), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Tokens.Spacing.sm))
+                ui.uploadStatus?.let { status ->
+                    item { UploadStatusLine(status, onUpload, Modifier.padding(horizontal = Tokens.Spacing.screenEdge).padding(top = Tokens.Spacing.md)) }
+                }
+                if (!ui.isEmptyLibrary) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = Tokens.Spacing.screenEdge).padding(top = if (ui.uploadStatus == null) Tokens.Spacing.md else 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm),
+                        ) {
+                            Button(
+                                onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onShuffleAll() },
+                                enabled = !ui.shuffling,
+                                modifier = Modifier.weight(1f).heightIn(min = Tokens.minTarget).testTag("home.shuffleAll"),
+                            ) {
+                                if (ui.shuffling) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Filled.Shuffle, contentDescription = null)
+                                    Text(stringResource(R.string.shuffle_all), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Tokens.Spacing.sm))
+                                }
+                            }
+                            // Uploading stays in sight once the library has songs, not only on the empty card.
+                            if (ui.canUpload) {
+                                OutlinedButton(onClick = onUpload, enabled = !ui.isOffline, modifier = Modifier.heightIn(min = Tokens.minTarget).testTag("home.upload")) {
+                                    Icon(Icons.Filled.FileUpload, contentDescription = null)
+                                    Text(stringResource(R.string.upload), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Tokens.Spacing.sm))
+                                }
+                            }
                         }
                     }
                 }
@@ -133,7 +175,14 @@ fun HomeContent(
                     Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) {
                         val loading = ui.firstSync && (ui.content as? Load.Loaded)?.value?.isEmpty == true
                         LoadStateView(if (loading) Load.Loading.forView() else ui.content.forView(), onRetry = onRetry) { home ->
-                            Shelves(home, ui.isOffline, onAlbum, onPlaylist, onShelf)
+                            if (home.isEmpty && !ui.isOffline && ui.addMusic != null) {
+                                AddMusicGuide(
+                                    ui.addMusic, ui.canUpload, onUpload, onOpenWeb, onSendLink,
+                                    Modifier.padding(horizontal = Tokens.Spacing.screenEdge).padding(top = Tokens.Spacing.md),
+                                )
+                            } else {
+                                Shelves(home, ui.isOffline, onAlbum, onPlaylist, onShelf)
+                            }
                         }
                     }
                 }
@@ -167,6 +216,33 @@ private fun Shelves(home: HomeContentState, isOffline: Boolean, onAlbum: (Album)
                 EmptyState(Icons.Filled.MusicNote, stringResource(R.string.no_music_yet), stringResource(R.string.no_music_yet_text))
             }
         }
+    }
+}
+
+/** Songs still going up from this device, or some that didn't make it; opens Upload Music. */
+@Composable
+private fun UploadStatusLine(status: UploadStatus, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppBrand.radii.miniPlayer))
+            .background(palette.accent.copy(alpha = 0.08f))
+            .clickable(onClick = onOpen)
+            .padding(Tokens.Spacing.md)
+            .testTag("home.uploads"),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Spacing.xs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.sm)) {
+            if (status.pending > 0) {
+                Icon(Icons.Filled.FileUpload, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.songs_left_to_upload, status.pending), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = palette.error, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.songs_not_uploaded, status.failed), style = MaterialTheme.typography.bodyMedium, color = palette.error)
+            }
+        }
+        if (status.pending > 0) LinearProgressIndicator(progress = { status.progress }, modifier = Modifier.fillMaxWidth())
     }
 }
 

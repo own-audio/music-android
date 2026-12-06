@@ -12,9 +12,26 @@ All notable changes to own.audio Music for Android. The format follows
   the song less often in this listener's mixes and smart playlists, wearing off over months; the
   library and the family are untouched) and moves to the next song. Shown where the source offers
   the new `DISLIKES` capability (own.audio), not offline.
+- Uploading music from the device to an own.audio server (hosted or self-hosted), as in the iOS
+  app: **Choose Songs…** picks one song or several, **Choose a Folder…** a whole folder with its
+  subfolders, in the system's file picker. Each song gets a storage link, its bytes are streamed
+  from the picked file, then `POST /api/v2/tracks` makes the song with the song's id as its
+  `Idempotency-Key`, so a retry can't make two. Three at a time, in a WorkManager job that goes on
+  with the app in the background and after a restart; the picked files' read permission is kept
+  until their songs are up. The server reads the tags; songs are private to the uploader.
+  **Upload Music** shows progress, the songs that failed and why, **Try Again**, **Stop
+  Uploading** and **Clear List**. Home shows a line while songs are going up, and the library
+  catches up as they arrive. **Upload** sits next to Shuffle All on Home; the Library tab has an
+  upload button and an **Upload Music** row (in the sidebar on a tablet); Settings has **Add
+  Music**. Offered for own.audio servers signed in with an account, not the public demo.
+- An empty own.audio library shows **Add Your Music** on Home instead of "No Music Yet": own.audio
+  has no music of its own; upload from this phone or tablet, or from a computer on the web app
+  (app.own.audio for the hosted service, the server's own address otherwise), with **Send Link** to
+  send that page to a computer. Shuffle All is hidden while there is nothing to shuffle.
 
 ### Changed
 
+- The welcome screen says what own.audio is: it has no music of its own, you upload your files.
 - Plays on own.audio are reported the way the server learns taste from them, as in the iOS app:
   every listening of three seconds or more, not only those past the half-song-or-four-minutes
   mark, each with how it ended (`completed` when played out, crossfade and gapless included;

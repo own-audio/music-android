@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_your_music">Přidejte svou hudbu</string>
+    <string name="add_music_intro">own.audio nemá žádnou vlastní hudbu: posloucháte své vlastní soubory. Nahrajte je jednou a hrají na všech vašich zařízeních.</string>
+    <string name="upload_from_this_phone">Nahrát z tohoto telefonu</string>
+    <string name="upload_from_this_tablet">Nahrát z tohoto tabletu</string>
+    <string name="add_music_upload_footnote">Skladby, několik najednou nebo celé složky alb, z vašich souborů.</string>
+    <string name="or_from_a_computer">Nebo z počítače</string>
+    <string name="add_music_computer_text">Otevřete %1$s v prohlížeči, přihlaste se tímto účtem a v Hudbě zvolte Přidat hudbu. Pro velkou sbírku nejrychlejší cesta.</string>
+    <string name="open_web">Otevřít %1$s</string>
+    <string name="send_link">Poslat odkaz</string>
+    <string name="add_music_audiobooks">Audioknihy patří do own.audio Books, kde je nahrajete i z telefonu, nebo na webu pod Audioknihami.</string>
+    <string name="upload">Nahrát</string>
+    <string name="songs_left_to_upload">Zbývá nahrát skladeb: %1$d</string>
+    <string name="songs_not_uploaded">Nenahrané skladby: %1$d</string>
+    <string name="upload_music">Nahrát hudbu</string>
+    <string name="add_music">Přidat hudbu</string>
+    <string name="choose_songs">Vybrat skladby…</string>
+    <string name="choose_a_folder">Vybrat složku…</string>
+    <string name="upload_pick_footer">Vyberte jednu skladbu, několik, nebo celé složky alb; ze složky se vezme vše, i podsložky. Názvy, interprety a obaly si server přečte ze souborů. Skladby vidíte jen vy, dokud je nesdílíte.</string>
+    <string name="uploaded_of">Nahráno %1$d z %2$d</string>
+    <string name="songs_uploaded">Nahrané skladby: %1$d</string>
+    <string name="stop_uploading">Zastavit nahrávání</string>
+    <string name="clear_list">Vymazat seznam</string>
+    <string name="this_upload">Toto nahrávání</string>
+    <string name="upload_goes_on">Pokračuje, i když aplikaci opustíte.</string>
+    <string name="send_link_to_computer">Poslat odkaz do počítače</string>
+    <string name="from_a_computer">Z počítače</string>
+    <string name="upload_computer_footer">Velkou sbírku nahrajete rychleji z počítače: přihlaste se na webu a přetáhněte tam složku s hudbou.</string>
+    <string name="upload_no_songs">Nejsou tam žádné skladby. Skladby jsou soubory jako MP3, M4A, FLAC nebo Opus.</string>
+    <string name="upload_file_gone">Soubor už tam není.</string>
+    <string name="upload_file_empty">Soubor je prázdný.</string>
+    <string name="upload_file_unreadable">Soubor nejde přečíst.</string>
+    <string name="upload_storage_refused">Úložiště soubor odmítlo (%1$d).</string>
+    <string name="upload_not_allowed">Tento účet sem nesmí přidávat hudbu. Správce rodiny to může povolit.</string>
+    <string name="upload_no_room">Pro tuto skladbu už nezbývá místo ani kredit. Dobijte kredit nebo uvolněte místo a zkuste to znovu.</string>
+    <string name="upload_server_gone">Tento server už v aplikaci není nastavený.</string>
+    <string name="uploads_channel">Nahrávání</string>
+</resources>

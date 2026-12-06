@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Search
@@ -150,12 +152,15 @@ enum class LibrarySection(val title: Int, val icon: ImageVector, val route: Stri
 
 /** The Library tab's root on phones: a grid of section cards; Downloads in the top bar. */
 @Composable
-fun LibraryContent(concerts: Boolean, identify: Boolean = false, onOpen: (String) -> Unit) {
+fun LibraryContent(concerts: Boolean, identify: Boolean = false, onUpload: (() -> Unit)? = null, onOpen: (String) -> Unit) {
     val palette = LocalPalette.current
     ListPage(
         title = stringResource(R.string.library),
         onBack = null,
         actions = {
+            if (onUpload != null) {
+                IconButton(onClick = onUpload, modifier = Modifier.testTag("library.upload")) { Icon(Icons.Filled.FileUpload, contentDescription = stringResource(R.string.upload_music)) }
+            }
             IconButton(onClick = { onOpen(LibraryRoutes.DOWNLOADS) }) { Icon(Icons.Filled.DownloadForOffline, contentDescription = stringResource(R.string.downloads)) }
         },
     ) { inner ->
@@ -178,6 +183,25 @@ fun LibraryContent(concerts: Boolean, identify: Boolean = false, onOpen: (String
                 ) {
                     Icon(section.icon, contentDescription = null, tint = palette.accent)
                     Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium, color = palette.foreground)
+                }
+            }
+            // Under the grid, on own.audio servers this account can add music to.
+            if (onUpload != null) {
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Tokens.minTarget)
+                            .background(palette.backgroundAlt, RoundedCornerShape(AppBrand.radii.card))
+                            .clickable(onClick = onUpload)
+                            .padding(Tokens.Spacing.lg)
+                            .testTag("library.uploadRow"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.md),
+                    ) {
+                        Icon(Icons.Filled.FileUpload, contentDescription = null, tint = palette.accent)
+                        Text(stringResource(R.string.upload_music), style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    }
                 }
             }
             // Under the grid, on servers that identify (own.audio with MusicBrainz).
@@ -204,7 +228,7 @@ fun LibraryContent(concerts: Boolean, identify: Boolean = false, onOpen: (String
 
 /** Tablets: the sections as a permanent list beside the page (the iPad's split view). */
 @Composable
-fun LibrarySidebar(concerts: Boolean, selected: String?, onOpen: (String) -> Unit, modifier: Modifier = Modifier, identify: Boolean = false) {
+fun LibrarySidebar(concerts: Boolean, selected: String?, onOpen: (String) -> Unit, modifier: Modifier = Modifier, identify: Boolean = false, onUpload: (() -> Unit)? = null) {
     val palette = LocalPalette.current
     Column(modifier.fillMaxSize().background(palette.backgroundAlt).padding(vertical = Tokens.Spacing.md)) {
         Text(
@@ -231,6 +255,22 @@ fun LibrarySidebar(concerts: Boolean, selected: String?, onOpen: (String) -> Uni
             ) {
                 Icon(icon, contentDescription = null, tint = palette.accent)
                 Text(stringResource(title), color = palette.foreground, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+        if (onUpload != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Tokens.minTarget)
+                    .padding(horizontal = Tokens.Spacing.sm, vertical = Tokens.Spacing.md)
+                    .clickable(onClick = onUpload)
+                    .padding(horizontal = Tokens.Spacing.md)
+                    .testTag("library.upload"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Tokens.Spacing.md),
+            ) {
+                Icon(Icons.Filled.FileUpload, contentDescription = null, tint = palette.accent)
+                Text(stringResource(R.string.upload_music), color = palette.accent)
             }
         }
     }

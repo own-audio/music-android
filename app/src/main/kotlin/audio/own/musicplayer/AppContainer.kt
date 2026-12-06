@@ -69,6 +69,13 @@ import audio.own.musicplayer.widget.WidgetStore
 import audio.own.musicplayer.widget.WidgetUpdater
 import audio.own.player.music.Track
 import audio.own.player.music.lastQueueStore
+import androidx.work.WorkManager
+import audio.own.core.servers.ServerAuth
+import audio.own.musicplayer.servers.ServerKinds
+import audio.own.musicplayer.uploads.DocumentUploadReader
+import audio.own.musicplayer.uploads.MusicUploads
+import audio.own.musicplayer.uploads.UploadWorker
+import audio.own.musicplayer.uploads.WorkManagerUploadScheduler
 
 /**
  * Hand-wired dependencies. Android Auto, the assistant and the widget can bind to the media
@@ -234,9 +241,50 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** WorkManager's workers, with their dependencies: downloads and the periodic refresh. */
+    /**
+     * Songs can be uploaded from here to an own.audio server signed in with an account, not the
+     * public demo (read-only). Whether the family lets this member add music is the server's to
+     * say, on the first upload.
+     */
+    fun canUpload(serverId: String): Boolean {
+        val record = servers.state.value.server(serverId) ?: return false
+        val auth = record.auth as? ServerAuth.OwnAudio ?: return false
+        return record.kind == ServerKinds.OWN_AUDIO && auth.isSignedIn && !isDemo(record.host)
+    }
+
+    private fun isDemo(host: String): Boolean = hostName(host) == hostName(ServersModel.DEMO_SERVER)
+
+    private fun hostName(url: String) = url.trim().substringAfter("://").substringBefore('/').substringBefore(':').lowercase()
+
+    val uploadReader = DocumentUploadReader(app)
+
+    /** When each server's catalogue was last brought up to date for new uploads. */
+    private val uploadSyncs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Songs from this device to own.audio servers, uploaded by a foreground job that survives a kill. */
+    val uploads: MusicUploads = MusicUploads(
+        directory = File(app.noBackupFilesDir, "uploads"),
+        client = { id ->
+            servers.state.first { it.loaded }
+            if (canUpload(id)) servers.client(id) else null
+        },
+        access = uploadReader,
+        scheduler = WorkManagerUploadScheduler { WorkManager.getInstance(app) },
+        log = log,
+        onMade = { id ->
+            // New songs show up as they arrive, at most twice a minute, and once the last is made.
+            val now = System.currentTimeMillis()
+            if (uploads.state.value.pendingCount(id) == 0 || now - (uploadSyncs[id] ?: 0L) > UPLOAD_SYNC_EVERY_MS) {
+                uploadSyncs[id] = now
+                library.syncServer(id, force = true)
+            }
+        },
+    )
+
+    /** WorkManager's workers, with their dependencies: downloads, uploads and the periodic refresh. */
     val workerFactory = DelegatingWorkerFactory().apply {
         addFactory(downloads.workerFactory)
+        addFactory(UploadWorker.factory { uploads })
         addFactory(sync.refreshWorkerFactory)
     }
 
@@ -387,6 +435,8 @@ class AppContainer(context: Context) {
 
     private fun appLocale(): Locale = AppCompatDelegate.getApplicationLocales()[0] ?: Locale.getDefault()
 }
+
+private const val UPLOAD_SYNC_EVERY_MS = 30_000L
 
 /** The widgets' pictures: the big player's cover is about 150 dp across. */
 private const val WIDGET_COVER_PX = 320

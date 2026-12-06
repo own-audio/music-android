@@ -21,6 +21,12 @@ Your servers, the selected one marked. Tap one for [its page](servers.md), swipe
 hold it to **Remove** it, or **Add a Server**. See
 [Getting started](getting-started.md#several-servers).
 
+## Add Music
+
+With an own.audio server selected, **Add Music** under the servers shows how to get music onto
+it: from this device, or from a computer on the web app. See
+[Adding your music](getting-started.md#adding-your-music-ownaudio).
+
 ## Downloads and offline
 
 | Setting | What it does | Default |

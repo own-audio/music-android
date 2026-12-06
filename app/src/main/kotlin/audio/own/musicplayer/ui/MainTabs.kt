@@ -56,6 +56,8 @@ import audio.own.musicplayer.library.openArtist
 import audio.own.musicplayer.library.openPlaylist
 import audio.own.musicplayer.player.MiniPlayer
 import audio.own.musicplayer.search.SearchContent
+import audio.own.musicplayer.uploads.AddMusicLinks
+import audio.own.musicplayer.uploads.UploadStatus
 import kotlinx.coroutines.launch
 import audio.own.core.strings.R as SR
 
@@ -65,7 +67,7 @@ import audio.own.core.strings.R as SR
  */
 @UnstableApi
 @Composable
-fun MainTabs(container: AppContainer, onSettings: () -> Unit, onOpenPlayer: () -> Unit, onError: (Throwable) -> Unit) {
+fun MainTabs(container: AppContainer, onSettings: () -> Unit, onOpenPlayer: () -> Unit, onError: (Throwable) -> Unit, onUpload: () -> Unit = {}) {
     val servers by container.servers.state.collectAsStateWithLifecycle()
     val activeId = servers.activeId
     key(activeId) {
@@ -89,10 +91,10 @@ fun MainTabs(container: AppContainer, onSettings: () -> Unit, onOpenPlayer: () -
                 val nav = navs.getValue(selected)
                 when (selected) {
                     Tab.HOME -> NavHost(nav, startDestination = "home") {
-                        composable("home") { HomeRoute(container, env, nav, onSettings) }
+                        composable("home") { HomeRoute(container, env, nav, onSettings, onUpload) }
                         libraryDestinations(nav, env)
                     }
-                    Tab.LIBRARY -> LibraryTab(container, env, nav)
+                    Tab.LIBRARY -> LibraryTab(container, env, nav, onUpload)
                     Tab.PLAYLISTS -> NavHost(nav, startDestination = "playlists-root") {
                         composable("playlists-root") { audio.own.musicplayer.library.PlaylistsRoute(env, nav, null) }
                         libraryDestinations(nav, env)
@@ -299,7 +301,7 @@ private fun BannerAndMiniPlayer(container: AppContainer, onOpenPlayer: () -> Uni
 
 @UnstableApi
 @Composable
-private fun HomeRoute(container: AppContainer, env: LibraryEnv, nav: NavHostController, onSettings: () -> Unit) {
+private fun HomeRoute(container: AppContainer, env: LibraryEnv, nav: NavHostController, onSettings: () -> Unit, onUpload: () -> Unit) {
     val vm = viewModel { HomeViewModel(env.source, env.isOffline, env.onError, { offlineHome(container, env.source) }, container.log) }
     val content by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -310,6 +312,11 @@ private fun HomeRoute(container: AppContainer, env: LibraryEnv, nav: NavHostCont
     // The catalogue caught up, or the network came or went: the shelves again.
     LaunchedEffect(sync.revision, offline.isOffline) { vm.showFor(sync.revision to offline.isOffline) }
     val model = container.playbackModel
+    val uploads by container.uploads.state.collectAsStateWithLifecycle()
+    val active = servers.active
+    val links = remember(active?.host, active?.kind) { active?.takeIf { it.kind == audio.own.musicplayer.servers.ServerKinds.OWN_AUDIO }?.let { AddMusicLinks.of(it.host) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     HomeContent(
         ui = HomeUi(
             content = content,
@@ -320,6 +327,9 @@ private fun HomeRoute(container: AppContainer, env: LibraryEnv, nav: NavHostCont
             shuffling = shuffling,
             refreshing = refreshing,
             firstSync = sync.running && sync.lastSyncedAtMs == null,
+            canUpload = active != null && container.canUpload(active.id),
+            addMusic = links,
+            uploadStatus = active?.let { UploadStatus.of(uploads, it.id) },
         ),
         onSelectServer = { id -> container.scope.launch { container.servers.select(id) } },
         onOfflineMode = { on -> container.playbackSettings.update { it.copy(offlineMode = on) } },
@@ -339,13 +349,18 @@ private fun HomeRoute(container: AppContainer, env: LibraryEnv, nav: NavHostCont
                 else -> nav.navigate(LibraryRoutes.PLAYLISTS)
             }
         },
+        onUpload = onUpload,
+        onOpenWeb = { links?.let { runCatching { uriHandler.openUri(it.uploadPage) } } },
+        onSendLink = { links?.let { audio.own.musicplayer.uploads.sendLink(context, it.uploadPage) } },
     )
 }
 
 @UnstableApi
 @Composable
-private fun LibraryTab(container: AppContainer, env: LibraryEnv, nav: NavHostController) {
+private fun LibraryTab(container: AppContainer, env: LibraryEnv, nav: NavHostController, onUpload: () -> Unit) {
     val features by container.library.features.collectAsStateWithLifecycle()
+    val servers by container.servers.state.collectAsStateWithLifecycle()
+    val upload = onUpload.takeIf { servers.active?.let { container.canUpload(it.id) } == true }
     if (isWide()) {
         val entry by nav.currentBackStackEntryAsState()
         WithSidebar(
@@ -355,6 +370,7 @@ private fun LibraryTab(container: AppContainer, env: LibraryEnv, nav: NavHostCon
                     selected = entry?.destination?.route?.let { route -> sidebarRoute(route, entry?.arguments?.getString("sort")) },
                     onOpen = { route -> nav.navigate(route) { popUpTo(nav.graph.startDestinationId) { inclusive = true } } },
                     identify = features.identify != null && !container.offline.isOffline,
+                    onUpload = upload,
                 )
             },
         ) {
@@ -364,7 +380,7 @@ private fun LibraryTab(container: AppContainer, env: LibraryEnv, nav: NavHostCon
         NavHost(nav, startDestination = "library") {
             composable("library") {
                 LaunchedEffect(Unit) { container.library.refreshIdentify() }
-                LibraryContent(features.concerts, identify = features.identify != null && !container.offline.isOffline) { nav.navigate(it) }
+                LibraryContent(features.concerts, identify = features.identify != null && !container.offline.isOffline, onUpload = upload) { nav.navigate(it) }
             }
             libraryDestinations(nav, env)
         }

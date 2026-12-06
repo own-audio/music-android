@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adding music from this device to own.audio (music-ios AddMusicGuide and UploadMusicView). -->
+<resources>
+    <string name="add_your_music">Add Your Music</string>
+    <string name="add_music_intro">own.audio has no music of its own: you listen to your own files. Upload them once and they play on all your devices.</string>
+    <string name="upload_from_this_phone">Upload from This Phone</string>
+    <string name="upload_from_this_tablet">Upload from This Tablet</string>
+    <string name="add_music_upload_footnote">Songs, several at once, or whole album folders, from your files.</string>
+    <string name="or_from_a_computer">Or from a computer</string>
+    <string name="add_music_computer_text">Open %1$s in a browser, sign in with this account, and under Music choose Add music. The quickest way for a big collection.</string>
+    <string name="open_web">Open %1$s</string>
+    <string name="send_link">Send Link</string>
+    <string name="add_music_audiobooks">Audiobooks go into own.audio Books, from your phone there too, or under Audiobooks on the web.</string>
+    <string name="upload">Upload</string>
+    <string name="songs_left_to_upload">Songs left to upload: %1$d</string>
+    <string name="songs_not_uploaded">Songs not uploaded: %1$d</string>
+    <string name="upload_music">Upload Music</string>
+    <string name="add_music">Add Music</string>
+    <string name="choose_songs">Choose Songs…</string>
+    <string name="choose_a_folder">Choose a Folder…</string>
+    <string name="upload_pick_footer">Pick one song, several, or whole album folders; everything in a folder is taken, subfolders too. The server reads the titles, artists and covers from the files. The songs are yours alone until you share them.</string>
+    <string name="uploaded_of">Uploaded %1$d of %2$d</string>
+    <string name="songs_uploaded">Songs uploaded: %1$d</string>
+    <string name="stop_uploading">Stop Uploading</string>
+    <string name="clear_list">Clear List</string>
+    <string name="this_upload">This Upload</string>
+    <string name="upload_goes_on">It goes on when you leave the app.</string>
+    <string name="send_link_to_computer">Send the Link to Your Computer</string>
+    <string name="from_a_computer">From a Computer</string>
+    <string name="upload_computer_footer">A big collection is quicker from a computer: sign in on the web and drop in your music folder.</string>
+    <string name="upload_no_songs">No songs there. Songs are files like MP3, M4A, FLAC or Opus.</string>
+    <string name="upload_file_gone">The file is no longer there.</string>
+    <string name="upload_file_empty">The file is empty.</string>
+    <string name="upload_file_unreadable">Couldn\'t read the file.</string>
+    <string name="upload_storage_refused">The storage refused the file (%1$d).</string>
+    <string name="upload_not_allowed">This account may not add music here. The family\'s admin can allow it.</string>
+    <string name="upload_no_room">There is no room or credit left for this song. Add credit or free some space, then try again.</string>
+    <string name="upload_server_gone">This server is no longer set up in the app.</string>
+    <string name="uploads_channel">Uploads</string>
+</resources>
