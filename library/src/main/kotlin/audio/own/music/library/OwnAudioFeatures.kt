@@ -1,5 +1,6 @@
 package audio.own.music.library
 
+import audio.own.kit.ownaudio.GroupAudience
 import audio.own.kit.ownaudio.IdentifyScope
 import audio.own.kit.ownaudio.OwnAudioClient
 import audio.own.kit.ownaudio.RecordingCandidate
@@ -181,6 +182,22 @@ interface HouseholdSource : OwnedItems {
     /** An album's "Share My Songs": each of the listener's own songs on it; how many. */
     suspend fun setAlbumShared(albumId: String, shared: Boolean): Int
     suspend fun setShared(playlistId: String, shared: Boolean)
+}
+
+/**
+ * A server where a family admin chooses which members may hear which songs (own.audio). The
+ * server keeps a default per member and exceptions song by song; an album or an artist is
+ * chosen as a whole.
+ */
+interface FamilyAccessSource : MusicSource {
+    /** Only a family admin sees or changes who may listen. */
+    suspend fun isFamilyAdmin(): Boolean
+
+    /** The members to choose from and what their rules say of these songs (composite ids). */
+    suspend fun songAudience(sharedIds: List<String>, privateIds: List<String>): GroupAudience
+
+    /** Shares the listener's private songs in it, then lets [allowed] members hear all of it, the rest none. */
+    suspend fun saveSongAudience(audience: GroupAudience, allowed: Set<String>)
 }
 
 // endregion

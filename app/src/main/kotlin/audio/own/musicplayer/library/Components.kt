@@ -130,6 +130,10 @@ class LibraryUi(
     val setShared: (songs: List<Song>, shared: Boolean) -> Unit = { _, _ -> },
     /** An album's Share My Songs, by the album: its own songs not loaded yet too. */
     val setAlbumShared: (album: Album, songs: List<Song>, shared: Boolean) -> Unit = { _, _, _ -> },
+    /** A family admin on own.audio, online: Who Can Listen on albums and artists. */
+    val canChooseListeners: Boolean = false,
+    /** Opens Who Can Listen for the songs [songs] reads, under [title]. */
+    val chooseListeners: (title: String, songs: suspend () -> List<Song>) -> Unit = { _, _ -> },
     /** The server takes the listener's own pictures (online). */
     val canChoosePictures: Boolean = false,
     /** Opens the photo picker; [onDone] after the picture was saved. */

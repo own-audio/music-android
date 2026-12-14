@@ -52,6 +52,7 @@ import audio.own.music.library.AlbumWithSongs
 import audio.own.music.library.FavoriteKind
 import audio.own.music.library.model.Album
 import audio.own.music.library.model.Artist
+import audio.own.music.library.model.Sharing
 import audio.own.musicplayer.R
 import audio.own.musicplayer.app.Load
 import audio.own.musicplayer.app.forView
@@ -198,12 +199,25 @@ private fun OwnAlbumItems(album: Album, songs: List<audio.own.music.library.mode
             onClick = { onDismiss(); ui.choosePicture(ArtworkTarget.Album(album, songs), onChanged) },
         )
     }
+    val allShared = mine.all { ui.sharingOf(it) == audio.own.music.library.model.Sharing.SHARED }
+    val title = album.displayName()
     if (ui.canShare && mine.isNotEmpty()) {
-        val allShared = mine.all { ui.sharingOf(it) == audio.own.music.library.model.Sharing.SHARED }
         DropdownMenuItem(
             text = { Text(stringResource(if (allShared) R.string.stop_sharing_my_songs else R.string.share_my_songs)) },
             leadingIcon = { Icon(if (allShared) Icons.Filled.Person else Icons.Filled.Group, contentDescription = null) },
-            onClick = { onDismiss(); ui.setAlbumShared(album, songs, !allShared) },
+            onClick = {
+                onDismiss()
+                // A family admin chooses who in the family; anyone else shares with all of it.
+                if (ui.canChooseListeners && !allShared) ui.chooseListeners(title) { songs } else ui.setAlbumShared(album, songs, !allShared)
+            },
+        )
+    }
+    // Not while some of the listener's own songs are private: Share My Songs above opens the same sheet.
+    if (ui.canChooseListeners && allShared && songs.any { ui.sharingOf(it).let { s -> s == Sharing.SHARED || s == Sharing.HOUSEHOLD } }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(SR.string.who_can_listen)) },
+            leadingIcon = { Icon(Icons.Filled.Group, contentDescription = null) },
+            onClick = { onDismiss(); ui.chooseListeners(title) { songs } },
         )
     }
     if (ui.canIdentify && (songs.isEmpty() || songs.any { ui.sharingOf(it)?.isMine != false })) {
@@ -217,13 +231,13 @@ private fun OwnAlbumItems(album: Album, songs: List<audio.own.music.library.mode
 
 /**
  * An artist: picture, name, Play / Shuffle all albums, the album grid; the star in the bar, and
- * on own.audio a menu with Choose Picture… and Identify Artist.
+ * on own.audio a menu with Choose Picture…, Who Can Listen (a family admin) and Identify Artist.
  */
 @Composable
 fun ArtistScreen(vm: ArtistViewModel, artist: Artist, onBack: () -> Unit, onAlbum: (Album) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
-    ArtistContent(state, starting, artist, onBack, onAlbum, onRetry = vm::load, onPlayAll = vm::playAll)
+    ArtistContent(state, starting, artist, onBack, onAlbum, onRetry = vm::load, onPlayAll = vm::playAll, songs = vm::songs)
 }
 
 @Composable
@@ -235,6 +249,7 @@ fun ArtistContent(
     onAlbum: (Album) -> Unit,
     onRetry: () -> Unit,
     onPlayAll: ((List<audio.own.music.library.model.Song>) -> Unit) -> Unit,
+    songs: suspend () -> List<audio.own.music.library.model.Song> = { emptyList() },
 ) {
     val ui = LocalLibraryUi.current
     // A picture chosen here: drawn from the artist's own id from then on, whatever it had.
@@ -243,7 +258,7 @@ fun ArtistContent(
     var menu by remember { mutableStateOf(false) }
     ListPage(artist.name, onBack, maxContentWidth = null, actions = {
         FavoriteStar(FavoriteKind.ARTIST, artist.id, artist.isFavorite)
-        if (ui.canChoosePictures || ui.canIdentify) {
+        if (ui.canChoosePictures || ui.canIdentify || ui.canChooseListeners) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(SR.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -252,6 +267,13 @@ fun ArtistContent(
                             text = { Text(stringResource(R.string.choose_picture)) },
                             leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
                             onClick = { menu = false; ui.choosePicture(ArtworkTarget.ArtistPicture(artist)) { pictured = true } },
+                        )
+                    }
+                    if (ui.canChooseListeners) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(SR.string.who_can_listen)) },
+                            leadingIcon = { Icon(Icons.Filled.Group, contentDescription = null) },
+                            onClick = { menu = false; ui.chooseListeners(artist.name, songs) },
                         )
                     }
                     if (ui.canIdentify) {

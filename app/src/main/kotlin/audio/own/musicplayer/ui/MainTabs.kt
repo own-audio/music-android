@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import audio.own.core.designsystem.components.OfflineBanner
+import audio.own.core.designsystem.components.WhoCanListenSheet
 import audio.own.core.servers.MobileData
 import audio.own.music.library.AlbumSort
 import audio.own.music.library.Capability
@@ -175,6 +176,8 @@ private fun ProvideLibraryUi(container: AppContainer, onError: (Throwable) -> Un
     var adding by remember { mutableStateOf<List<String>?>(null) }
     val own = container.ownAudio
     val sharingChanges by own.sharingChanges.collectAsStateWithLifecycle()
+    val familyAdmin by own.familyAdminServers.collectAsStateWithLifecycle()
+    var listeners by remember { mutableStateOf<Pair<String, suspend () -> List<Song>>?>(null) }
     var picking by remember { mutableStateOf<Pair<ArtworkTarget, () -> Unit>?>(null) }
     val picker = rememberCoverPicker { jpeg ->
         val (target, done) = picking ?: return@rememberCoverPicker
@@ -182,7 +185,8 @@ private fun ProvideLibraryUi(container: AppContainer, onError: (Throwable) -> Un
         scope.launch { runCatching { own.setArtwork(target, jpeg) }.onSuccess { done() }.onFailure(onError) }
     }
     val activeServer = features.serverId
-    val ui = remember(playback.currentTrack?.id, playback.isPlaying, features, favorites, ratings, sync.revision, offline.isOffline, downloadsState, sharingChanges) {
+    LaunchedEffect(activeServer, offline.isOffline) { activeServer?.let(own::checkFamilyAdmin) }
+    val ui = remember(playback.currentTrack?.id, playback.isPlaying, features, favorites, ratings, sync.revision, offline.isOffline, downloadsState, sharingChanges, familyAdmin) {
         val snapshot = downloadsState
         val isDownloaded: (String) -> Boolean = snapshot::isDownloaded
         val noneDownloaded = { onError(UserFacingException(R.string.offline_none_downloaded)) }
@@ -245,6 +249,8 @@ private fun ProvideLibraryUi(container: AppContainer, onError: (Throwable) -> Un
             canShare = activeServer != null && own.canShare(activeServer),
             setShared = { songs, shared -> scope.launch { runCatching { own.setShared(songs, shared) }.onFailure(onError) } },
             setAlbumShared = { album, songs, shared -> scope.launch { runCatching { own.setAlbumShared(album.id, songs, shared) }.onFailure(onError) } },
+            canChooseListeners = activeServer != null && own.canChooseListeners(activeServer),
+            chooseListeners = { title, songs -> listeners = title to songs },
             canChoosePictures = activeServer != null && own.canChoosePictures(activeServer),
             choosePicture = { target, done ->
                 picking = target to done
@@ -275,6 +281,9 @@ private fun ProvideLibraryUi(container: AppContainer, onError: (Throwable) -> Un
                 LaunchedEffect(state.done) { if (state.done) adding = null }
                 AddToPlaylistSheet(state, onDismiss = { adding = null }, onRetry = vm::load, onAdd = vm::add, onCreate = vm::create)
             }
+        }
+        listeners?.let { (title, songs) ->
+            WhoCanListenSheet(title, load = { own.listenerChoices(songs()) }, onDismiss = { listeners = null }, onSaved = {})
         }
     }
 }

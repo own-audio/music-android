@@ -3,7 +3,10 @@ package audio.own.musicplayer.library
 import audio.own.core.servers.CompositeId
 import audio.own.kit.ownaudio.IdentifyQuote
 import audio.own.kit.ownaudio.IdentifyScope
+import audio.own.core.designsystem.components.ListenerChoice
+import audio.own.core.designsystem.components.ListenerChoices
 import audio.own.music.library.ArtworkSource
+import audio.own.music.library.FamilyAccessSource
 import audio.own.music.library.HouseholdSource
 import audio.own.music.library.IdentifySource
 import audio.own.music.library.MusicSource
@@ -81,6 +84,53 @@ class OwnAudioActions(
 
     /** Sharing is offered on [serverId]'s songs: a household, and a network. */
     fun canShare(serverId: String): Boolean = !isOffline() && sourceForServer(serverId) is HouseholdSource
+
+    private val _familyAdmin = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Servers where the listener is the family's admin, as far as asked. */
+    val familyAdminServers: StateFlow<Set<String>> = _familyAdmin.asStateFlow()
+
+    /** Asks [serverId] whether the listener is its family's admin; a failed ask leaves it as it was. */
+    fun checkFamilyAdmin(serverId: String) {
+        val source = sourceForServer(serverId) as? FamilyAccessSource ?: return
+        if (isOffline()) return
+        scope.launch {
+            try {
+                val admin = source.isFamilyAdmin()
+                _familyAdmin.update { if (admin) it + serverId else it - serverId }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Who Can Listen is offered: a family admin, online. */
+    fun canChooseListeners(serverId: String): Boolean =
+        !isOffline() && serverId in _familyAdmin.value && sourceForServer(serverId) is FamilyAccessSource
+
+    /**
+     * Who Can Listen for [songs] (an album's, an artist's): shared ones, anyone's, are chosen for;
+     * the listener's own private ones are shared on save (the catalogue keeps what the server took
+     * even when a later step fails).
+     * Someone else's private songs aren't the family's to hear and are left out.
+     */
+    suspend fun listenerChoices(songs: List<Song>): ListenerChoices {
+        val first = songs.firstOrNull() ?: return ListenerChoices(emptyList(), emptySet(), 0, false) {}
+        val source = sourceOf(first.id) as? FamilyAccessSource ?: return ListenerChoices(emptyList(), emptySet(), 0, false) {}
+        val shared = songs.filter { sharing(it) == Sharing.SHARED || sharing(it) == Sharing.HOUSEHOLD }
+        val private = songs.filter { sharing(it) == Sharing.MINE }
+        val audience = source.songAudience(shared.map { it.id }, private.map { it.id })
+        return ListenerChoices(
+            choices = audience.choices.map { ListenerChoice(it.member.userId, it.member.name, it.state == audio.own.kit.ownaudio.GroupState.SOME) },
+            allowed = audience.initiallyAllowed,
+            itemCount = shared.size + private.size,
+            sharesFirst = private.isNotEmpty(),
+        ) { allowed ->
+            source.saveSongAudience(audience, allowed)
+            _sharing.update { it + private.associate { s -> s.id to Sharing.SHARED } }
+        }
+    }
 
     fun canChoosePictures(serverId: String): Boolean = !isOffline() && sourceForServer(serverId) is ArtworkSource
 

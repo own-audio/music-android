@@ -1,8 +1,12 @@
 package audio.own.musicplayer.library
 
+import audio.own.kit.ownaudio.GroupAudience
+import audio.own.kit.ownaudio.GroupState
 import audio.own.kit.ownaudio.IdentifyScope
+import audio.own.kit.ownaudio.Member
 import audio.own.kit.ownaudio.OwnAudioClient
 import audio.own.music.library.ArtworkSource
+import audio.own.music.library.FamilyAccessSource
 import audio.own.music.library.HouseholdCredit
 import audio.own.music.library.HouseholdInfo
 import audio.own.music.library.HouseholdInvite
@@ -52,6 +56,44 @@ class OwnAudioActionsTest {
         }
         override suspend fun setPicture(artist: Artist, image: ByteArray, contentType: String) { log += "picture ${artist.id}" }
         override suspend fun setCover(playlistId: String, image: ByteArray, contentType: String) {}
+    }
+
+    private class Family(val admin: Boolean = true) : MusicSource by FakeMusicSource(), FamilyAccessSource {
+        val asked = mutableListOf<Pair<List<String>, List<String>>>()
+        val saved = mutableListOf<Set<String>>()
+        override suspend fun isFamilyAdmin() = admin
+        override suspend fun songAudience(sharedIds: List<String>, privateIds: List<String>): GroupAudience {
+            asked += sharedIds to privateIds
+            return GroupAudience(
+                "music", sharedIds, privateIds,
+                listOf(GroupAudience.Choice(Member("jana", "Jana"), GroupState.ALL), GroupAudience.Choice(Member("petr", "Petr"), GroupState.SOME)),
+            )
+        }
+        override suspend fun saveSongAudience(audience: GroupAudience, allowed: Set<String>) { saved += allowed }
+    }
+
+    @Test
+    fun whoCanListenIsOfferedOnlyToAFamilyAdminOnline() {
+        assertTrue(actions(Family()).apply { checkFamilyAdmin("s") }.canChooseListeners("s"))
+        assertTrue(!actions(Family(admin = false)).apply { checkFamilyAdmin("s") }.canChooseListeners("s"))
+        assertTrue(!actions(Family(), offline = true).apply { checkFamilyAdmin("s") }.canChooseListeners("s"))
+        assertTrue(!actions(Household()).apply { checkFamilyAdmin("s") }.canChooseListeners("s"))
+    }
+
+    @Test
+    fun whoCanListenAsksForSharedSongsAndSharesTheListenersPrivateOnesOnSave() = runBlocking {
+        val source = Family()
+        val a = actions(source)
+        val othersPrivate = Song("s|t4", "Not Shared", albumId = "s|a1", sharing = null)
+        val choices = a.listenerChoices(listOf(mine, shared, theirs, othersPrivate))
+        assertEquals(listOf(listOf("s|t2", "s|t3") to listOf("s|t1")), source.asked)
+        assertEquals(setOf("jana"), choices.allowed)
+        assertEquals(listOf(false, true), choices.choices.map { it.some })
+        assertEquals(3, choices.itemCount)
+        assertTrue(choices.sharesFirst)
+        choices.save(setOf("petr"))
+        assertEquals(listOf(setOf("petr")), source.saved)
+        assertEquals(Sharing.SHARED, a.sharing(mine))
     }
 
     private val mine = Song("s|t1", "Mine", albumId = "s|a1", coverArt = "s|t1~img1", sharing = Sharing.MINE)

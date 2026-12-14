@@ -89,13 +89,15 @@ At the top right:
   - **Choose Album Cover…** (own.audio, when songs on the album are yours)
   - **Share My Songs with the Family** or **Stop Sharing My Songs** (own.audio with a family).
     See [Servers and family](servers.md#sharing)
+  - **Who Can Listen** (own.audio, the family's admin, once the album is shared)
   - **Identify Album** (own.audio with Identify). See [Identify](identify.md)
 
 ## An artist
 
 The artist page shows the artist's picture and name, **Play** and **Shuffle** for all their
 albums, and the albums as a grid. At the top right: the star (**Favorite Artist**) and, on
-own.audio, **More** with **Choose Picture…** and **Identify Artist**.
+own.audio, **More** with **Choose Picture…**, **Who Can Listen** (the family's admin) and
+**Identify Artist**.
 
 ## Songs in a list
 

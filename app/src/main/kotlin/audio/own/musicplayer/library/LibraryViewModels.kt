@@ -253,16 +253,21 @@ class ArtistViewModel(
      * Every album's songs, one request per album, in the order the albums are listed; from an
      * album credited to someone else (a compilation) only the artist's own songs.
      */
+    /** The artist's songs, as Play reads them; for Who Can Listen. */
+    suspend fun songs(): List<Song> = songsOf((state.value as? Load.Loaded)?.value.orEmpty())
+
+    private suspend fun songsOf(albums: List<Album>): List<Song> = albums.flatMap { album ->
+        val all = runCatching { source.album(album.id).songs }.getOrDefault(emptyList())
+        if (album.artistId == artistId) all else all.filter { it.artistId == artistId }.ifEmpty { all }
+    }
+
     fun playAll(play: (List<Song>) -> Unit) {
         val albums = (state.value as? Load.Loaded)?.value ?: return
         if (_starting.value) return
         _starting.value = true
         viewModelScope.launch {
             try {
-                val songs = albums.flatMap { album ->
-                    val all = runCatching { source.album(album.id).songs }.getOrDefault(emptyList())
-                    if (album.artistId == artistId) all else all.filter { it.artistId == artistId }.ifEmpty { all }
-                }
+                val songs = songsOf(albums)
                 if (songs.isEmpty()) onError(SourceError.NotFound()) else play(songs)
             } finally {
                 _starting.value = false

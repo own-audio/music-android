@@ -99,6 +99,15 @@ only means the others don't see it; nothing is locked.
 
 Songs shared with the family have a small people icon in song lists.
 
+### Who can listen
+
+The family's admin can choose which members may listen to an album or to all of an artist's
+songs. For the admin, **Share My Songs with the Family** opens **Who Can Listen** instead of
+sharing with everyone; on an album already shared, and on an artist, it is in the **More** menu.
+Tick the members who may listen, or **Everyone** or **Nobody**, then **Save**. Your own songs in it
+that aren't shared yet are shared on saving, only with those ticked. Admins can always listen,
+so they aren't listed. Songs added to the album later follow each member's own setting.
+
 ## Covers and pictures
 
 On own.audio you can give your own songs, albums and playlists, and artists, a picture from your

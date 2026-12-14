@@ -3,6 +3,10 @@ package audio.own.music.library.ownaudio
 import androidx.room.withTransaction
 import audio.own.core.servers.CompositeId
 import audio.own.kit.ownaudio.Family
+import audio.own.kit.ownaudio.GroupAudience
+import audio.own.kit.ownaudio.MediaKind
+import audio.own.kit.ownaudio.groupAudience
+import audio.own.kit.ownaudio.saveGroupAudience
 import audio.own.kit.ownaudio.IdentifyScope
 import audio.own.kit.ownaudio.Invite
 import audio.own.kit.ownaudio.ItemKind
@@ -84,6 +88,7 @@ import audio.own.music.library.ChangeFeedCatalogue
 import audio.own.music.library.ConcertSource
 import audio.own.music.library.ConnectionStatus
 import audio.own.music.library.EditResult
+import audio.own.music.library.FamilyAccessSource
 import audio.own.music.library.FavoriteKind
 import audio.own.music.library.HouseholdCredit
 import audio.own.music.library.HouseholdInfo
@@ -172,6 +177,7 @@ class OwnAudioSource(
     PlaylistDetailsSource,
     SmartPlaylistSource,
     HouseholdSource,
+    FamilyAccessSource,
     ArtworkSource,
     ConcertSource,
     IdentifySource {
@@ -645,6 +651,14 @@ class OwnAudioSource(
         val updated = signedIn { client.setPlaylistVisibility(apiId(playlistId), visibility(shared)) }
         dao.upsertPlaylists(listOf(playlistRow(updated)))
     }
+
+    override suspend fun isFamilyAdmin(): Boolean = signedIn { client.family().me.role == "admin" }
+
+    override suspend fun songAudience(sharedIds: List<String>, privateIds: List<String>): GroupAudience =
+        signedIn { client.groupAudience(MediaKind.MUSIC, sharedIds.map(::apiId), privateIds.map(::apiId)) }
+
+    override suspend fun saveSongAudience(audience: GroupAudience, allowed: Set<String>) =
+        signedIn { client.saveGroupAudience(audience, allowed) { raws -> setShared(raws.map(::id), true) } }
 
     private fun householdInfo(f: Family, members: List<audio.own.kit.ownaudio.Member>) = HouseholdInfo(
         name = f.name,

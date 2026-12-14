@@ -5,6 +5,19 @@ All notable changes to own.audio Music for Android. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Who Can Listen** on own.audio, for the family's admin: which members may listen to an album
+  or to all of an artist's songs, a tick each, **Everyone** or **Nobody**. On an album the admin's
+  **Share My Songs with the Family** opens it instead of sharing with everyone (the admin's own
+  private songs are shared on saving, only with those ticked); on a shared album and on an artist
+  it is in the **More** menu. It writes the server's per-member exceptions, song by song, with
+  `GET /api/v1/family/members/{id}/access` read fresh before each
+  `PUT /api/v1/family/members/{id}/grants`, keeping each member's other exceptions and storing
+  only what differs from their default. These two calls are the app's only `/api/v1` ones: the
+  server keeps per-member access on v1 by design. Admins, members not active and pending
+  invitations aren't listed. Not on Navidrome or Jellyfin, which have no such model.
+
 ## [1.0.4] - 2026-12-06
 
 ### Added
