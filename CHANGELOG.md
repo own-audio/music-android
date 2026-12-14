@@ -5,6 +5,8 @@ All notable changes to own.audio Music for Android. The format follows
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-14
+
 ### Added
 
 - **Who Can Listen** on own.audio, for the family's admin: which members may listen to an album
